@@ -1,4 +1,5 @@
 import importlib.util
+import io
 from pathlib import Path
 import runpy
 import shutil
@@ -6,7 +7,8 @@ import tempfile
 import threading
 import time
 import unittest
-from bench_feed import Bench
+from unittest.mock import patch
+from bench_feed import Activity, Bench
 
 spec = importlib.util.spec_from_file_location("transport", "badge/grid_card/transport.py")
 transport = importlib.util.module_from_spec(spec)
@@ -26,7 +28,8 @@ class BenchTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.control = Path(self.tmp.name) / "state"
-        self.server = Bench(("127.0.0.1", 0), self.control)
+        self.output = io.StringIO()
+        self.server = Bench(("127.0.0.1", 0), self.control, Activity(output=self.output))
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
         self.thread.start()
 
@@ -48,6 +51,23 @@ class BenchTests(unittest.TestCase):
             raise TimeoutError()
         finally:
             client.close()
+
+    def test_default_reports_transitions_once(self):
+        self.poll()
+        self.poll()
+        self.control.write_text("offline")
+        for _ in range(2):
+            with self.assertRaises(ValueError):
+                self.poll()
+        self.control.write_text("current")
+        self.poll()
+        lines = self.output.getvalue()
+        self.assertEqual(lines.count("First feed request"), 1)
+        self.assertEqual(lines.count("First heartbeat served"), 1)
+        self.assertEqual(lines.count("HTTP 503"), 1)
+        self.assertIn("Heartbeat served (current)", lines)
+        self.assertNotIn("DEBUG", lines)
+        self.assertNotIn("\033", lines)
 
     def test_reads_actual_http_and_rejects_replayed_nonce(self):
         row, wire = self.poll()
@@ -96,7 +116,17 @@ class BenchTests(unittest.TestCase):
                     conn.close()
 
             try:
+                self.server.activity.verbose = True
                 self.assertEqual(post("Hello, Badger!"), 200)
+                self.assertNotIn("First feed request", self.output.getvalue())
+                self.poll("cafefeed")
+                self.poll("beef")
+                lines = self.output.getvalue()
+                self.assertIn("Message updated (14 characters)", lines)
+                self.assertEqual(lines.count("HTTP 200"), 2)
+                self.assertEqual(lines.count("Heartbeat served with updated message"), 1)
+                self.assertNotIn("Hello, Badger!", lines)
+                self.assertNotIn("cafefeed", lines)
                 self.assertEqual(self.poll()[0]["message"], "Hello, Badger!")
                 self.assertEqual(post("no", "https://example.org"), 403)
                 for value in ["a" * 25, "line\nbreak", "☕", 42]:
@@ -105,7 +135,86 @@ class BenchTests(unittest.TestCase):
                     with self.assertRaises(ValueError):
                         self.poll()
                 self.assertEqual(post(""), 200)
+                self.assertIn("Message cleared", self.output.getvalue())
                 self.assertEqual(self.poll()[0]["message"], "")
             finally:
                 local.shutdown()
                 worker.join()
+
+class ActivityTests(unittest.TestCase):
+    @patch("bench_feed.monotonic")
+    def test_idle_recovery_and_expiry(self, clock):
+        output = io.StringIO()
+        activity = Activity(output=output)
+        clock.return_value = 100
+        activity.tick(100)
+        activity.request("client")
+        clock.return_value = 107.99
+        activity.tick(70)
+        self.assertNotIn("WARN", output.getvalue())
+        clock.return_value = 108
+        activity.tick(60)
+        activity.tick(59)
+        activity.request("client")
+        activity.request("client")
+        self.assertEqual(output.getvalue().count("No feed requests"), 1)
+        self.assertEqual(output.getvalue().count("requests resumed"), 1)
+        self.assertEqual(output.getvalue().count("Session expires"), 1)
+
+    def test_quiet_keeps_warnings_and_errors(self):
+        output = io.StringIO()
+        activity = Activity(output=output, quiet=True)
+        activity.request("client")
+        activity.result("client", 200, "current")
+        activity.log("INFO", "startup")
+        self.assertEqual(output.getvalue(), "")
+        activity.tick(60)
+        activity.log("ERROR", "failure")
+        self.assertIn("WARN", output.getvalue())
+        self.assertIn("ERROR", output.getvalue())
+
+
+class TerminalLogTests(unittest.TestCase):
+    def test_full_terminal_does_not_block_discovery_http_or_shutdown(self):
+        import os
+        import subprocess
+        import sys
+        # Keep stderr full and unread for the child's entire lifetime.
+        read_fd, write_fd = os.pipe()
+        try:
+            os.set_blocking(write_fd, False)
+            with self.assertRaises(BlockingIOError):
+                while True:
+                    os.write(write_fd, b"x" * 512)
+            os.set_blocking(write_fd, True)
+            child = """
+import bench_feed as feed
+import http.client, threading, time
+from types import SimpleNamespace
+from unittest.mock import patch
+terminal = feed.TerminalLog(2)
+activity = feed.Activity(output=terminal, verbose=True)
+for _ in range(100):
+    activity.log('DEBUG', 'saturate queue')
+ports = []
+def announce(sock, port):
+    ports.append(port)
+args = SimpleNamespace(bind='127.0.0.1', port=0, studio=False, seconds=1)
+with patch.object(feed, 'announce', announce):
+    worker = threading.Thread(target=feed.run, args=(args, activity))
+    worker.start()
+    while not ports and worker.is_alive():
+        time.sleep(.005)
+    conn = http.client.HTTPConnection('127.0.0.1', ports[0], timeout=1)
+    conn.request('GET', '/grid-card.json?nonce=abc')
+    print(conn.getresponse().status)
+    conn.close()
+    worker.join()
+    terminal.close()
+"""
+            result = subprocess.run([sys.executable, "-c", child], stdout=subprocess.PIPE,
+                                    stderr=write_fd, timeout=6, check=True)
+            self.assertEqual(result.stdout.strip(), b"200")
+        finally:
+            os.close(write_fd)
+            os.close(read_fd)

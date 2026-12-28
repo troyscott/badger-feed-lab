@@ -21,6 +21,7 @@ AMBER = color.rgb(255, 201, 117)
 
 probe = None
 endpoint = None
+last_good = None
 discovery = None
 deadline = ticks_ms()
 next_poll = ticks_ms()
@@ -119,17 +120,15 @@ def end_probe():
         probe = None
 
 
-def forget_feed():
-    global discovery, endpoint
-    end_probe()
-    endpoint = None
+def stop_discovery():
+    global discovery
     if discovery is not None:
         discovery.close()
         discovery = None
 
 
 def update():
-    global discovery, endpoint, show_help
+    global discovery, endpoint, last_good, show_help
     global probe, deadline, next_poll, wifi_at, link, note, last, last_at
     now = ticks_ms()
     if ticks_diff(now, wifi_at) >= 0:
@@ -139,7 +138,9 @@ def update():
         except (OSError, ValueError):
             link = False
         if not link:
-            forget_feed()
+            end_probe()
+            stop_discovery()
+            endpoint = last_good = None
             note = "Connecting to Wi-Fi"
     if badge.pressed(BUTTON_UP):
         show_help = not show_help
@@ -150,14 +151,21 @@ def update():
         try:
             if discovery is None:
                 discovery = Discovery()
-            endpoint = discovery.update()
-            if endpoint is not None:
-                discovery.close()
-                discovery = None
+            # Prefer the newest announcement when Wi-Fi delivers a burst.
+            for _ in range(6):
+                candidate = discovery.update()
+                if candidate is None:
+                    break
+                endpoint = candidate
         except (OSError, ValueError):
-            forget_feed()
-            next_poll = ticks_add(now, 2300)
+            stop_discovery()
+            if last_good is None:
+                next_poll = ticks_add(now, 2300)
             note = "Discovery unavailable"
+        # A restarted feed can answer HTTP before its broadcast arrives.
+        # Keep listening during retries so a moved feed can take over.
+        if endpoint is None:
+            endpoint = last_good
     if probe is not None:
         try:
             if ticks_diff(now, deadline) >= 0:
@@ -165,10 +173,13 @@ def update():
             row = probe.update()
             if row is not None:
                 last, last_at = row, now
+                last_good = endpoint
+                stop_discovery()
                 end_probe()
                 note = "Demo feed received"
         except (OSError, ValueError, TypeError, IndexError):
-            forget_feed()
+            end_probe()
+            endpoint = None
             note = "Feed unavailable"
     elif link and endpoint is not None and ticks_diff(now, next_poll) >= 0:
         next_poll = ticks_add(now, 2300)
@@ -178,7 +189,8 @@ def update():
             deadline = ticks_add(now, 1450)
             note = "Checking demo feed"
         except OSError:
-            forget_feed()
+            end_probe()
+            endpoint = None
             note = "Feed unavailable"
     # The badge runtime keeps HOME and refresh active.
     draw(now)

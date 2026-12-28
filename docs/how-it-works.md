@@ -8,7 +8,7 @@
 2. The computer announces the feed every two seconds. The announcement contains the protocol, mode and TCP port. It carries no message text.
 3. Grid Card listens for `GRID-CARD/1 PAPER <port>` and uses the packet's private IPv4 source address. It requests `/grid-card.json?nonce=<request-id>` about every 2.3 seconds. Each request includes a new random identifier.
 4. The feed returns the fictional job state, signal, message and echoed request ID. The badge checks the HTTP response, size, protocol version, demo mode, request ID and field values. A valid reply resets the age timer. Older feeds can omit the message.
-5. After a failed request or Wi-Fi loss, the badge resumes discovery. It displays UNKNOWN before the first valid reply and STALE after eight seconds without a fresh one. A valid update restores the display automatically.
+5. After a failed request the badge listens for announcements while retrying the last address that returned a valid report. If a burst of announcements arrives, it tries the last one in the batch. Losing Wi-Fi clears the remembered address. Initial startup and moving the feed to a new address still require discovery. It displays UNKNOWN before the first valid reply and STALE after eight seconds without a fresh one. A valid update restores the display automatically.
 
 The badge polls for each heartbeat. The server has no delivery acknowledgement. The echoed ID helps reject old replies but provides no sender authentication. Use one feed on a trusted LAN, keep messages non-sensitive and avoid port forwarding.
 
@@ -33,9 +33,15 @@ Run these from the project root. Choose one physical feed command at a time.
 | `uv run python bench_feed.py` | Start the badge feed and discovery only |
 | `uv run python bench_feed.py --studio --seconds 300` | Run a five-minute Studio session |
 | `uv run python server.py` | Run the standalone simulator until interrupted |
+| `uv run python bench_feed.py --studio --verbose` | Show each discovery announcement and heartbeat |
+| `uv run python bench_feed.py --studio --quiet` | Show only warnings and errors |
 | `uv run python bench_feed.py --help` | List the available feed flags |
 
 With a suitable Python already installed, `uv run --offline python bench_feed.py --studio` lets uv use local resources. The Python process still communicates over Wi-Fi. You can also use `python3` in place of `uv run python`.
+
+## Reading the terminal
+
+The [activity log](../README.md#is-the-badge-checking-in) goes to standard error. A separate writer keeps blocked terminal output from pausing discovery, HTTP requests or session expiry. The queue holds up to 64 lines. If it fills, new log lines are discarded until space is available. After the first well-formed feed request, eight seconds without another triggers a single inactivity warning. A simulated outage can still receive requests and return HTTP 503. In this case the terminal reports the error while the badge independently ages its last successful reading. A successful write indicates that the server sent a response. Only the badge can confirm that it accepted and displayed the sample.
 
 ## Verification
 

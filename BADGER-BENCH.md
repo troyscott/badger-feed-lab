@@ -75,6 +75,8 @@ Leave the badge running on battery. In a second terminal in the same project fol
 
 The feed reads `.bench-state` beside `bench_feed.py` on each request. The file survives restarts. Leave it set to `current` when finished. A missing file also means `current`.
 
+To test a normal session timeout, start a feed with `uv run python bench_feed.py --studio --seconds 90`. After it ends, wait for STALE. Leave Grid Card open and restart the same command. With Wi-Fi still connected, the updated badge retries the last working feed even if announcements arrive late.
+
 To test rediscovery, press **Ctrl+C** in the feed terminal, wait for STALE, then run `uv run python bench_feed.py --studio --port 8878`. Watch the badge recover on the new feed port. Studio stays at port 8770. A new session starts without a message.
 
 ## Troubleshooting

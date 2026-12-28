@@ -23,6 +23,30 @@ You'll need Python 3.11 or newer, a browser and a Badger with [Grid Card install
 
 **Use demo text only.** The message can contain up to 24 printable ASCII characters. Anyone who can reach the feed can read it. The same note goes to every connected badge until you replace it, clear it or stop the feed. **On the feed** confirms the computer accepted the note. Check the badge for delivery.
 
+### Is the badge checking in?
+
+Watch the terminal where you started Studio. A typical session looks like this.
+
+```text
+20:15:00 WAIT  Waiting for a feed request. Open Grid Card on your Badger.
+20:15:04 OK    First feed request from 192.168.1.42
+20:15:04 OK    First heartbeat served (current)
+20:16:12 INFO  Message updated (14 characters)
+20:16:14 OK    Heartbeat served with updated message
+20:18:30 WARN  No feed requests for 8 seconds. Check Grid Card and Wi-Fi.
+20:18:36 OK    Feed requests resumed from 192.168.1.42
+```
+
+**WAIT** means the server is ready. If it stays there, check that Grid Card is open on the same Wi-Fi network. **OK** confirms activity on the feed. Check the badge itself to confirm what appeared on screen. The log counts all clients together, including manual requests to the feed. Opening the Studio page alone does not count.
+
+Normal output stays quiet between changes. For a continuous view of heartbeats and discovery announcements, add `--verbose`. For warnings and errors only, use `--quiet`.
+
+```sh
+uv run python bench_feed.py --studio --verbose
+```
+
+The log shows local IP addresses and message lengths. It omits message text and request IDs. Set `NO_COLOR=1` to disable terminal colours. Sessions longer than a minute warn once with 60 seconds remaining.
+
 ### How long does it run?
 
 Studio, discovery and the feed stop together after **25 minutes**. Closing the browser tab leaves them running. Press **Ctrl+C** in the terminal to stop early. Run the command again to start a new session with an empty message. The badge reconnects automatically if Grid Card stays open.

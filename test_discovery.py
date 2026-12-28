@@ -37,10 +37,12 @@ class DiscoveryTests(unittest.TestCase):
                    HIRES=1, VSYNC=2, BUTTON_SELECT=3, BUTTON_UP=4)
         client = SimpleNamespace(Discovery=Mock(), Probe=Mock())
         client.Discovery.return_value.update.side_effect = [
-            None, ("192.168.1.5", 8768), None, ("10.0.0.9", 9100)]
+            None, ("192.168.1.5", 8768), None, None, None,
+            ("192.168.1.5", 8768), ("10.0.0.9", 9100), None]
         row = dict(state="current", marker="DEMO 01", run_id="DEMO-017")
         client.Probe.return_value.update.side_effect = [
-            row, OSError("offline"), dict(row, marker="DEMO 02", message="Hello Badger!")]
+            row, OSError("offline"), None, row, OSError("offline"), OSError("offline"),
+            dict(row, marker="DEMO 02", message="Hello Badger!")]
         with patch.dict(sys.modules, wifi=wifi, transport=client, local_config=None), \
              patch.object(os, "chdir"), patch.object(sys, "path", sys.path.copy()), \
              patch.multiple(time, create=True, ticks_ms=clock, ticks_add=int.__add__,
@@ -66,11 +68,19 @@ class DiscoveryTests(unittest.TestCase):
             badge.pressed.side_effect = None
             frame(2310, "CURRENT")
             frame(2320, "CURRENT")
+            # Same address, no new UDP announcement, long outage.
             frame(8019, "CURRENT")
             frame(8020, "STALE")
             screen.text.assert_any_call("Retrying automatically", 14, 178)
             frame(8030, "CURRENT")
+            frame(10319, "CURRENT")
+            frame(10320, "CURRENT")
+            # A later failure spans a simulated session timeout and a port change.
+            frame(1800000, "STALE")
+            frame(1800010, "STALE")
+            frame(1802300, "STALE")
+            frame(1802310, "CURRENT")
             screen.text.assert_any_call("Signal  DEMO 02", 14, 146)
             screen.text.assert_any_call("Hello Badger!", 44, 171)
             self.assertEqual([call.args[:2] for call in client.Probe.call_args_list],
-                             [("192.168.1.5", 8768)] * 2 + [("10.0.0.9", 9100)])
+                             [("192.168.1.5", 8768)] * 5 + [("10.0.0.9", 9100)])
