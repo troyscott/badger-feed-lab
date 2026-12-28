@@ -1,0 +1,6 @@
+[project]
+name = "grid-card-sim"
+version = "1.0.0"
+license = "MIT"
+requires-python = ">=3.11"
+dependencies = []

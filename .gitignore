@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+.DS_Store
+
+.bench-state
+local_config.py
+secrets.py
+.env
+.env.*
