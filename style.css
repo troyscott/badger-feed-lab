@@ -2,7 +2,7 @@
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 35% 28%,#1c2d22,transparent 62%);min-height:100vh}
 main{max-width:950px;margin:auto;padding:clamp(22px,6vw,76px) clamp(18px,5vw,58px)}
 header{margin-bottom:34px}h1{font-size:clamp(38px,8vw,74px);letter-spacing:-.075em;line-height:.95;margin:13px 0}h1 span{color:var(--accent)}p{line-height:1.5;color:var(--muted)}
-.kicker,.device-top,.device-foot,.screen,.transport,footer{font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
+.kicker,.device-top,.device-foot,.screen,.transport,footer{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
 .kicker{font-size:11px;letter-spacing:.19em;color:#c6d3a6}.kicker span{display:inline-block;background:var(--accent);height:7px;width:7px;margin-right:8px}
 .bench{display:grid;grid-template-columns:minmax(0,368px) minmax(0,1fr);gap:clamp(22px,5vw,54px);align-items:center}
 .device{padding:19px 16px 16px;background:#29362d;border:1px solid #637359;border-radius:17px;box-shadow:0 18px 50px #0008}
@@ -10,8 +10,19 @@ header{margin-bottom:34px}h1{font-size:clamp(38px,8vw,74px);letter-spacing:-.075
 .screen{container-type:inline-size;aspect-ratio:4/3;display:flex;flex-direction:column;padding:8%;background:#07110d;border:1px solid #7d9d59;box-shadow:inset 0 0 28px #24381d66;border-radius:5px;color:#f0f6dc}
 .screen-head,.screen-foot{display:flex;justify-content:space-between;align-items:center;font-size:clamp(9px,4cqi,13px);letter-spacing:.07em}
 .mode{border:1px solid #587550;color:#d0ebac;padding:4px 7px}
-.status{margin-top:auto;font-size:clamp(24px,13cqi,42px);font-weight:800;letter-spacing:-.07em;color:#c1c9be}
-[data-state=current] .status{color:#deff82}[data-state=stale] .status,[data-state=overdue] .status{color:#ffd28b}
+.status{margin-top:auto;font-size:clamp(24px,13cqi,42px);font-weight:700;letter-spacing:0;color:#c1c9be}
+[data-state=current] .status{color:#deff82}[data-state=stale] .status{color:#ff8078}[data-state=overdue] .status{color:#ffd28b}
+.late-clock{display:none;width:.72em;stroke:currentColor;stroke-linecap:round;vertical-align:baseline}
+[data-state=overdue] .late-clock{display:inline-block}
+.stop-sign,.starting-bar{display:none}
+[data-state=stopped] .status{color:#ff8078}
+[data-state=stopped] .stop-sign{display:inline-block;width:.76em;fill:#dc433d;stroke:#fff6ea;stroke-width:1.6}
+.stop-sign rect{fill:#fff6ea;stroke:none}
+[data-state=starting] .status{color:#ffd28b}
+[data-state=starting] .starting-bar{display:inline-block;width:23cqi;height:.25em;vertical-align:middle;background:#715c36;overflow:hidden;border-radius:4px}
+.starting-bar::after{content:"";display:block;width:25%;height:100%;background:#ffd28b;border-radius:4px;animation:startup 1s linear infinite alternate}
+@keyframes startup{to{transform:translateX(300%)}}
+@media(prefers-reduced-motion:reduce){.starting-bar::after{animation:none;transform:translateX(150%)}}
 #detail{font-size:clamp(9px,4.6cqi,14px);color:#c3cfb7;min-height:25px}
 .screen-foot{margin-top:auto;border-top:1px solid #344636;padding-top:9px;color:#b3bda5}
 h2{font-size:32px;letter-spacing:-.055em;margin:8px 0}.choices{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -32,7 +43,18 @@ code{font-size:14px;color:#ecffb5;overflow-wrap:anywhere}
 .studio-head,.brand,.outgoing{display:flex;align-items:center;gap:12px}
 .studio-head h2{margin:0;font-size:clamp(23px,4vw,30px)}
 svg{width:30px;fill:none;stroke:var(--accent);stroke-width:2.4;stroke-linejoin:round;flex-shrink:0}
-.brand{gap:6px}.brand svg{width:22px}
+.brand{gap:6px}.brand svg{width:clamp(32px,17cqi,50px);stroke-linecap:round;stroke:#72966a}
+#pulse .flatline,[data-state=stale] #pulse>path{display:none}
+[data-state=stale] #pulse .flatline{display:block;stroke:#ff7268}
+#pulse circle{fill:#ffe4d3;stroke:none}
+[data-state=stale] #pulse circle{animation:sweep 2s linear infinite}
+@keyframes sweep{to{transform:translateX(44px)}}
+@media(prefers-reduced-motion:reduce){#pulse circle{display:none}}
+[data-state=unknown] #pulse{stroke:#ffca73;animation:search 1.6s ease-in-out infinite}
+#pulse[data-event=pending]{stroke:#fff}
+#pulse[data-event=failed]{stroke:#ffca73}
+@keyframes search{50%{opacity:.5}}
+@media(prefers-reduced-motion:reduce){[data-state=unknown] #pulse{animation:none}}
 [data-state=stale] svg,[data-state=unknown] svg{stroke:#b1bca7}
 #compose{display:flex;gap:8px;flex-wrap:wrap}
 .field{display:flex;align-items:center;flex:1 1 260px;min-width:0;background:#07110d;border:1px solid #52674a;border-radius:7px;padding-right:12px}

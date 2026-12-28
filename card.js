@@ -27,10 +27,29 @@ export function previewMessage(snapshot, elapsed) {
 if (typeof document !== "undefined") {
   const q = (id) => document.getElementById(id);
   let snapshot = null, acceptedAt = null, busy = false, note = "Waiting for feed";
+  const pulse = q("pulse");
+  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  let beatCount = 0, animation;
+  function signal(event) {
+    animation?.cancel();
+    pulse.dataset.event = event;
+    if (event !== "accepted") return;
+    beatCount++;
+    if (!reducedMotion.matches) {
+      animation = pulse.animate([
+        {stroke:"#deff82",offset:0}, {stroke:"#deff82",offset:.25},
+        {stroke:"#72966a",offset:.42}, {stroke:"#deff82",offset:.6},
+        {stroke:"#deff82",offset:.8}, {stroke:"#72966a",offset:1}
+      ], 470);
+    }
+  }
   function render() {
     const elapsed = acceptedAt === null ? 0 : performance.now() - acceptedAt;
     const [state, title, description] = screenState(snapshot, elapsed);
     q("screen").dataset.state = state;
+    const info = state === "stale" ? "Feed stale" : "Accepted heartbeats: " + beatCount;
+    pulse.setAttribute("aria-label", info);
+    pulse.parentElement.title = info;
     if (q("status").textContent !== title) q("status").textContent = title;
     q("detail").textContent = description;
     const message = previewMessage(snapshot, elapsed);
@@ -43,17 +62,27 @@ if (typeof document !== "undefined") {
   async function poll() {
     if (busy) return;
     busy = true;
+    signal("pending");
     try {
       const res = await fetch("/api/snapshot", {cache:"no-store", signal:AbortSignal.timeout(1800)});
+      const scenario = res.headers.get("X-Grid-Scenario");
+      if (scenario) {
+        buttons.forEach(b => b.setAttribute("aria-pressed", String(b.dataset.scenario === scenario)));
+      }
       if (!res.ok) throw new Error("unavailable");
       const next = freshSnapshot(await res.json(), snapshot);
       if (next) {
         // A replay or outage must never refresh the simulated badge's note.
         snapshot = {...next, message: savedMessage};
         acceptedAt = performance.now();
+        signal("accepted");
         note = "New updates arriving";
-      } else note = "No new information · timer keeps counting";
+      } else {
+        signal("failed");
+        note = "No new information · timer keeps counting";
+      }
     } catch {
+      signal("failed");
       note = "Feed unavailable · retrying automatically";
     } finally {
       busy = false;

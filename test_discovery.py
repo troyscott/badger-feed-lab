@@ -35,6 +35,7 @@ class DiscoveryTests(unittest.TestCase):
         clock = Mock(return_value=0)
         env = dict(screen=screen, badge=badge, run=run, font=Mock(), color=Mock(),
                    HIRES=1, VSYNC=2, BUTTON_SELECT=3, BUTTON_UP=4)
+        env["color"].rgb.side_effect = lambda *rgb: rgb
         client = SimpleNamespace(Discovery=Mock(), Probe=Mock())
         client.Discovery.return_value.update.side_effect = [
             None, ("192.168.1.5", 8768), None, None, None,
@@ -42,13 +43,19 @@ class DiscoveryTests(unittest.TestCase):
         row = dict(state="current", marker="DEMO 01", run_id="DEMO-017")
         client.Probe.return_value.update.side_effect = [
             row, OSError("offline"), None, row, OSError("offline"), OSError("offline"),
-            dict(row, marker="DEMO 02", message="Hello Badger!")]
+            dict(row, state="overdue", marker="DEMO 02", message="Hello Badger!")]
         with patch.dict(sys.modules, wifi=wifi, transport=client, local_config=None), \
              patch.object(os, "chdir"), patch.object(sys, "path", sys.path.copy()), \
              patch.multiple(time, create=True, ticks_ms=clock, ticks_add=int.__add__,
                             ticks_diff=int.__sub__):
             runpy.run_path(str(Path("badge/grid_card/__init__.py")), init_globals=env)
             update = run.call_args.args[0]
+
+            trace = []
+            def record_rect(x, y, w, h):
+                if x == 254 and y == 48:
+                    trace.append((screen.pen, w))
+            screen.rectangle.side_effect = record_rect
 
             def frame(ms, tag):
                 screen.text.reset_mock()
@@ -59,28 +66,67 @@ class DiscoveryTests(unittest.TestCase):
             frame(0, "UNKNOWN")
             screen.text.assert_any_call("bench_feed.py", 14, 178)
             frame(10, "UNKNOWN")
+            self.assertEqual(trace[-1][0], (232, 241, 210))
             frame(20, "CURRENT")
+            for ms in [200, 280, 500]:
+                frame(ms, "CURRENT")
+            green, dim = (200, 244, 126), (93, 140, 93)
+            self.assertEqual([color for color, _ in trace[-4:]], [green, dim, green, dim])
             screen.text.assert_any_call("Job is on schedule", 14, 65)
             badge.pressed.side_effect = lambda button: button == 4
             update()
+            screen.text.assert_any_call("Heartbeats   1", 14, 42)
+            screen.text.assert_any_call("Last reply   10 ms", 14, 66)
             screen.text.assert_any_call("8s without one = STALE", 14, 173)
             update()
             badge.pressed.side_effect = None
             frame(2310, "CURRENT")
             frame(2320, "CURRENT")
+            self.assertEqual(trace[-1][0], (255, 201, 117))
             # Same address, no new UDP announcement, long outage.
             frame(8019, "CURRENT")
             frame(8020, "STALE")
+            self.assertEqual(trace[-1], ((255, 114, 104), 50))
             screen.text.assert_any_call("Retrying automatically", 14, 178)
+            screen.rectangle.assert_any_call(254, 47, 7, 5)
+            # Check a later frame without allowing a new network sample.
+            update.__globals__["draw"](9020)
+            screen.rectangle.assert_any_call(276, 47, 7, 5)
+            self.assertEqual(update.__globals__["beats"], 1)
             frame(8030, "CURRENT")
+            self.assertEqual(trace[-1][0], green)
+            badge.pressed.side_effect = lambda button: button == 4
+            update()
+            screen.text.assert_any_call("Heartbeats   2", 14, 42)
+            update()
+            badge.pressed.side_effect = None
             frame(10319, "CURRENT")
             frame(10320, "CURRENT")
             # A later failure spans a simulated session timeout and a port change.
             frame(1800000, "STALE")
             frame(1800010, "STALE")
             frame(1802300, "STALE")
-            frame(1802310, "CURRENT")
+            frame(1802310, "OVERDUE")
+            screen.rectangle.assert_any_call(119, 43, 2, 7)
+            self.assertEqual(trace[-1][0], green)
             screen.text.assert_any_call("Signal  DEMO 02", 14, 146)
             screen.text.assert_any_call("Hello Badger!", 44, 171)
+            # Exercise job indicators with the same fresh heartbeat.
+            draw = update.__globals__["draw"]
+            current = update.__globals__["last"]
+            current["state"] = "starting"
+            for now, x in [(1803000, 122), (1804000, 182)]:
+                screen.rectangle.reset_mock()
+                draw(now)
+                screen.rectangle.assert_any_call(x, 46, 22, 6)
+            current["state"] = "stopped"
+            screen.rectangle.reset_mock()
+            draw(1802310)
+            screen.rectangle.assert_any_call(116, 45, 8, 8)
+            self.assertEqual(trace[-1][0], green)
+            screen.rectangle.reset_mock()
+            draw(1810310)
+            self.assertEqual(trace[-1][1], 50)
+            self.assertEqual(screen.rectangle.call_count, 3)
             self.assertEqual([call.args[:2] for call in client.Probe.call_args_list],
                              [("192.168.1.5", 8768)] * 5 + [("10.0.0.9", 9100)])

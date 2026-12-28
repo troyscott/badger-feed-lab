@@ -42,7 +42,7 @@ Open [Studio](http://127.0.0.1:8770/) on that computer. In Grid Card, **UNKNOWN*
 
 | Button | Action |
 | --- | --- |
-| UP | Open or close the quick guide. Polling continues in the background. |
+| UP | Show the session heartbeat count and last successful response time in milliseconds. Press again to return. Polling continues. |
 | SELECT | Ask for an immediate check. |
 | HOME | Exit Grid Card. |
 
@@ -54,12 +54,12 @@ Open [Studio](http://127.0.0.1:8770/) on that computer. In Grid Card, **UNKNOWN*
 | --- | --- |
 | UNKNOWN | No valid update has arrived since opening the app. |
 | CURRENT | The job is on schedule. |
-| STARTING | The job is starting up. |
+| STARTING | A moving bar means the job is getting ready. The feed supplies no percentage. |
 | OVERDUE | The job missed a check-in. |
-| STOPPED | The job has stopped. |
+| STOPPED | A red stop sign means the job has stopped. A green heartbeat confirms fresh reports. |
 | STALE | Eight seconds have passed without a valid reply. The job's current state is uncertain. |
 
-A green pulse indicates a fresh report, even if the job is overdue or stopped. An amber line indicates an unknown or stale reading. The badge hides the message when the reading goes stale.
+Watch the trace beside the status. Each accepted report produces one green double pulse and adds one heartbeat to the count, even if the job is overdue or stopped. Two replies can carry the same HALCYON number. A white trace indicates a pending check, amber indicates searching or a failed attempt, and a red flat line means STALE. A dot sweeps across it every two seconds while the app waits. This motion does not count as a heartbeat. An amber clock beside OVERDUE means the job is late. The green heartbeat continues as long as fresh reports arrive. The badge hides the message when the reading goes stale.
 
 ## Test an outage
 

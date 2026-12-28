@@ -33,9 +33,9 @@ class Feed:
     def read(self):
         with self.lock:
             if self.mode == "offline":
-                return 503, {"error": "simulated outage"}
+                return 503, {"error": "simulated outage"}, self.mode
             if self.mode == "replay" and self.last is not None:
-                return 200, self.last
+                return 200, self.last, self.mode
             self.revision += 1
             self.last = {
                 "version": 1, "simulated": True, "mode": "PAPER",
@@ -43,12 +43,14 @@ class Feed:
                 "stream": self.stream, "revision": self.revision,
                 "observed_at": int(time.time() * 1000),
             }
-            return 200, self.last
+            return 200, self.last, self.mode
 
 
 class Handler(BaseHTTPRequestHandler):
-    def respond(self, status, content, content_type):
+    def respond(self, status, content, content_type, scenario=None):
         self.send_response(status)
+        if scenario is not None:
+            self.send_header("X-Grid-Scenario", scenario)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(content)))
         self.send_header("Cache-Control", "no-store")
@@ -56,8 +58,8 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(content)
 
-    def send_json(self, status, value):
-        self.respond(status, json.dumps(value).encode(), "application/json")
+    def send_json(self, status, value, scenario=None):
+        self.respond(status, json.dumps(value).encode(), "application/json", scenario)
 
     def log_message(self, fmt, *args):
         pass

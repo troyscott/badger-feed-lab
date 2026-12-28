@@ -29,8 +29,12 @@
     <div class="device">
       <div class="device-top"><span>BADGER / 2350</span><span>SIMULATOR</span></div>
       <section id="screen" class="screen" data-state="unknown" aria-label="Simulated badge display">
-        <div class="screen-head"><span class="brand"><svg viewBox="0 0 32 24" aria-hidden="true"><path d="M1 12h8l4-10 6 20 4-10h8"/></svg> GRID CARD</span><span class="mode">JOB DEMO</span></div>
-        <div class="status" id="status" aria-live="polite">UNKNOWN</div>
+        <div class="screen-head"><span class="brand"><svg id="pulse" viewBox="0 0 52 26" role="img" aria-label="Waiting for a report"><path d="M1 13H8l3-3 5 5 5-13 7 21 5-10h3l4-4 4 4h7"/><g class="flatline"><path d="M1 13h50"/><circle cx="4" cy="13" r="3.5"/></g></svg> GRID CARD</span><span class="mode">JOB DEMO</span></div>
+        <div class="status"><span id="status" aria-live="polite">UNKNOWN</span>
+          <svg class="stop-sign" viewBox="0 0 26 26" aria-hidden="true"><path d="M8 1h10l7 7v10l-7 7H8l-7-7V8Z"/><rect x="9" y="9" width="8" height="8"/></svg>
+          <span class="starting-bar" aria-hidden="true"></span>
+          <svg class="late-clock" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l5 3"/></svg>
+        </div>
         <div id="detail">Waiting for a valid update</div>
         <div id="preview-note" hidden>
           <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="2" y="6" width="28" height="20" rx="3"/><path d="m3 8 13 10L29 8"/></svg>

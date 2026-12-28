@@ -55,6 +55,8 @@ For a 10-minute session, run `uv run python bench_feed.py --studio --seconds 600
 
 ## Try the simulator
 
+Try **Job overdue**, then **Simulate outage**. The amber clock means the job is late. Each green double flash counts as one fresh report, even when the job is late or stopped. After six seconds without a fresh report, the simulator shows **STALE**. The moving dot on the red flat line means the app is still waiting. Choose **Fresh feed** to recover.
+
 [See all six buttons in action](docs/simulator-guide.md) with screenshots, examples and the expected timer behavior.
 
 You can explore the states without a badge. If Studio is open, scroll down to **Browser only**. Otherwise run the standalone simulator and open [the preview](http://127.0.0.1:8767/). It runs until you press **Ctrl+C**.

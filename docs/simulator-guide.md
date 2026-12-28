@@ -16,11 +16,12 @@ Try **Simulate outage**. When the browser reaches STALE, the note disappears fro
 
 ## Read the card
 
+- **Heartbeat** flashes green twice for each fresh report. Hover over GRID CARD to see the count while the feed is fresh. Repeated reports do not count. A red flat line means STALE. A dot sweeps across it every two seconds while the app waits. This motion does not count as a heartbeat. An amber clock beside OVERDUE means the job is late. The green heartbeat continues as long as fresh reports arrive. The simulator polls once per second, independently of the physical badge.
 - **Large status** tells you what the last reliable report said, or warns that the report is too old.
 - **UPDATED** measures time since the browser accepted a fresh report. It says nothing about how long the job has been running.
 - **The line under the buttons** tells you whether the feed is supplying new information.
 
-Start with **Fresh feed**. Each choice stays active until you select another. For the two failure scenarios, wait at least six seconds after the last fresh report.
+A new simulator server starts with **Fresh feed**. Refreshing the browser keeps the server’s current choice. **DEMO-017** identifies the same fictional job in every scenario. Each choice stays active until you select another. For the two failure scenarios, wait at least six seconds after the last fresh report.
 
 | Choose | What you're testing | What to look for |
 | --- | --- | --- |
@@ -67,13 +68,13 @@ The card turns amber and reads **OVERDUE** with “Job missed a check-in.” The
 
 **Recognize the difference between starting up and having no information.** Imagine the backup is preparing its file list. The monitor already knows about this stage.
 
-The card reads **STARTING** with “Job is starting up.” Fresh reports keep arriving. Unlike UNKNOWN, this is a confirmed job state. The simulator stays here until you choose another option. Choose **Fresh feed** to act out a successful start.
+The card reads **STARTING** with “Job is starting up.” The moving bar indicates activity without estimating a completion percentage. Fresh reports keep arriving. Unlike UNKNOWN, this is a confirmed job state. The simulator stays here until you choose another option. Choose **Fresh feed** to act out a successful start.
 
 ![Job starting selected with STARTING and new updates arriving](simulator-starting.png)
 
 ## Job stopped
 
-**See what a confirmed stop looks like.** Imagine the backup has stopped and the monitor is still running. The card reads **STOPPED** with “Job has stopped.” The update timer stays near zero. This report does not tell you whether the job succeeded or failed.
+**See what a confirmed stop looks like.** Imagine the backup has stopped and the monitor is still running. A red stop sign appears beside **STOPPED** with “Job has stopped.” The update timer stays near zero. This report does not tell you whether the job succeeded or failed.
 
 ![Job stopped selected with STOPPED and new updates arriving](simulator-stopped.png)
 

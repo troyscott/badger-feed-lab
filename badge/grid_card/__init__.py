@@ -19,6 +19,15 @@ MUTED = color.rgb(155, 181, 158)
 GREEN = color.rgb(200, 244, 126)
 AMBER = color.rgb(255, 201, 117)
 
+RED = color.rgb(255, 114, 104)
+SWEEP = color.rgb(255, 228, 211)
+DIM = color.rgb(93, 140, 93)
+SEARCH = color.rgb(145, 115, 65)
+beats = 0
+response_ms = None
+sent_at = None
+failed_at = None
+
 probe = None
 endpoint = None
 last_good = None
@@ -49,14 +58,73 @@ def line(y, text, ink=MUTED):
     screen.text(text, 14, y)
 
 
-def pulse(active):
-    screen.pen = GREEN if active else AMBER
-    if active:
-        for x, y, w, h in ((0, 9, 9, 3), (8, 1, 3, 11), (11, 1, 3, 19),
-                           (14, 9, 3, 11), (17, 9, 10, 3)):
-            screen.rectangle(275 + x, 39 + y, w, h)
+# Pixel offsets from the baseline form a diagonal ECG trace.
+TRACE = (0, -1, -2, -3, -2, -1, 0, 1, 2, 1, -2, -5, -8, -11,
+         -8, -5, -2, 1, 4, 7, 10, 8, 6, 4, 2, 0, 0, 0,
+         -1, -2, -3, -4, -3, -2, -1, 0)
+
+
+def pulse(now, tag):
+    if tag == "STALE":
+        screen.pen = RED
+        screen.rectangle(254, 48, 50, 3)
+        # The sweep tracks elapsed time, never a successful poll.
+        phase = (ticks_diff(now, last_at) - 8000) % 2000
+        x = 254 + phase * 44 // 2000
+        screen.pen = SWEEP
+        screen.rectangle(x, 47, 7, 5)
+        screen.rectangle(x + 1, 46, 5, 7)
+        return
+    if failed_at is not None and ticks_diff(now, failed_at) < 420:
+        screen.pen = AMBER
+    elif probe is not None:
+        screen.pen = FG
+    elif tag == "UNKNOWN":
+        screen.pen = AMBER if now % 1600 < 800 else SEARCH
     else:
-        screen.rectangle(275, 48, 27, 3)
+        elapsed = ticks_diff(now, last_at)
+        screen.pen = GREEN if elapsed < 145 or 230 <= elapsed < 400 else DIM
+    screen.rectangle(254, 48, 8, 3)
+    for x, offset in enumerate(TRACE):
+        screen.rectangle(261 + x, 48 + offset, 2, 3)
+    screen.rectangle(297, 48, 7, 3)
+
+
+def stop_sign():
+    # Two concentric octagons with a small white stop square.
+    for inset, ink in ((0, FG), (2, RED)):
+        screen.pen = ink
+        edge = 24 - 2 * inset
+        cut = 7 - inset // 2
+        for i in range(cut):
+            margin = cut - i
+            x = 108 + inset + margin
+            screen.rectangle(x, 37 + inset + i, edge - 2 * margin, 1)
+            screen.rectangle(x, 60 - inset - i, edge - 2 * margin, 1)
+        screen.rectangle(108 + inset, 37 + inset + cut, edge, edge - 2 * cut)
+    screen.pen = FG
+    screen.rectangle(116, 45, 8, 8)
+
+
+def starting_bar(now):
+    # An indeterminate bar indicates activity without implying a percentage.
+    screen.pen = SEARCH
+    screen.rectangle(120, 45, 86, 8)
+    screen.pen = AMBER
+    offset = abs(now % 2000 - 1000) * 60 // 1000
+    screen.rectangle(122 + offset, 46, 22, 6)
+
+
+def overdue_clock():
+    screen.pen = AMBER
+    for x, y, w, h in ((5, 0, 10, 2), (5, 18, 10, 2),
+                       (0, 5, 2, 10), (18, 5, 2, 10),
+                       (9, 4, 2, 7), (11, 10, 2, 2), (13, 11, 2, 2)):
+        screen.rectangle(110 + x, 39 + y, w, h)
+    for i in range(4):
+        for x in (111 + i, 127 - i):
+            screen.rectangle(x, 43 - i, 2, 2)
+            screen.rectangle(x, 53 + i, 2, 2)
 
 
 def envelope():
@@ -77,18 +145,24 @@ def draw(now):
     screen.clear()
     if show_help:
         line(10, "GRID CARD  /  QUICK GUIDE", GREEN)
-        line(42, "Your computer simulates", FG)
-        line(65, "a job that checks in.", FG)
-        line(96, "HALCYON changes every 4s.")
-        line(119, "Last update = time since")
-        line(142, "the last valid reply.")
+        line(42, "Heartbeats   %d" % beats, FG)
+        line(66, "Last reply   " + ("%d ms" % response_ms if beats else "--"), FG)
+        line(98, "Green pulse = fresh reply")
+        line(122, "HALCYON changes every 4s.")
+        line(146, "Age counts from last reply.")
         line(173, "8s without one = STALE", AMBER)
         line(210, "UP Back            HOME Exit")
         return
 
     line(10, "GRID CARD  /  JOB DEMO")
-    line(40, tag, GREEN if tag == "CURRENT" else AMBER)
-    pulse(age is not None and age < 8)
+    line(40, tag, GREEN if tag == "CURRENT" else RED if tag in ("STOPPED", "STALE") else AMBER)
+    if tag == "OVERDUE":
+        overdue_clock()
+    elif tag == "STOPPED":
+        stop_sign()
+    elif tag == "STARTING":
+        starting_bar(now)
+    pulse(now, tag)
     line(65, EXPLANATIONS[tag], FG)
     if last is None:
         line(102, note, FG)
@@ -129,6 +203,7 @@ def stop_discovery():
 
 def update():
     global discovery, endpoint, last_good, show_help
+    global beats, response_ms, sent_at, failed_at
     global probe, deadline, next_poll, wifi_at, link, note, last, last_at
     now = ticks_ms()
     if ticks_diff(now, wifi_at) >= 0:
@@ -173,6 +248,9 @@ def update():
             row = probe.update()
             if row is not None:
                 last, last_at = row, now
+                beats += 1
+                response_ms = ticks_diff(now, sent_at)
+                failed_at = None
                 last_good = endpoint
                 stop_discovery()
                 end_probe()
@@ -180,17 +258,20 @@ def update():
         except (OSError, ValueError, TypeError, IndexError):
             end_probe()
             endpoint = None
+            failed_at = now
             note = "Feed unavailable"
     elif link and endpoint is not None and ticks_diff(now, next_poll) >= 0:
         next_poll = ticks_add(now, 2300)
         try:
             nonce = "%08x%08x" % (getrandbits(32), getrandbits(32))
             probe = Probe(endpoint[0], endpoint[1], nonce)
+            sent_at = now
             deadline = ticks_add(now, 1450)
             note = "Checking demo feed"
         except OSError:
             end_probe()
             endpoint = None
+            failed_at = now
             note = "Feed unavailable"
     # The badge runtime keeps HOME and refresh active.
     draw(now)
