@@ -1,5 +1,12 @@
 # Badger Feed Lab
 
+[![Latest release](https://img.shields.io/github/v/release/troyscott/badger-feed-lab)](https://github.com/troyscott/badger-feed-lab/releases/latest)
+[![Tests](https://github.com/troyscott/badger-feed-lab/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/troyscott/badger-feed-lab/actions/workflows/tests.yml)
+[![Python 3.11 or newer](https://img.shields.io/badge/python-3.11%2B-3776AB)](pyproject.toml)
+[![MIT license](https://img.shields.io/github/license/troyscott/badger-feed-lab)](LICENSE)
+
+**Is the job late, or did the updates stop?** Badger Feed Lab is a hands-on demo of heartbeat monitoring. Try all six scenarios in a browser or watch them play out on a physical badge.
+
 Send a short message from your computer to a GitHub Badger over Wi-Fi. **Grid Card** is the badge app. **Grid Card Studio** sends the message with each fresh heartbeat from a fictional background job. Its six buttons control the preview and every Badger on that feed.
 
 [Set up a Badger](BADGER-BENCH.md) · [Try the simulator](#try-the-simulator) · [How it works](docs/how-it-works.md) · [MIT license](LICENSE)
