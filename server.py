@@ -30,6 +30,10 @@ class Feed:
         with self.lock:
             self.mode = mode
 
+    def scenario(self):
+        with self.lock:
+            return self.mode
+
     def read(self):
         with self.lock:
             if self.mode == "offline":
@@ -70,7 +74,7 @@ class Handler(BaseHTTPRequestHandler):
             self.respond(200, (ROOT / name).read_bytes(), kind)
         elif self.path == "/api/message":
             bench = self.server.bench
-            self.send_json(200, {"enabled": bench is not None,
+            self.send_json(200, {"enabled": bench is not None, "shared": bench is not None,
                                  "message": bench.message if bench else ""})
         elif self.path == "/api/snapshot":
             self.send_json(*self.server.feed.read())
@@ -78,7 +82,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(404, {"error": "not found"})
 
     def do_POST(self):
-        if self.path == "/api/message" and self.server.bench is not None:
+        if self.server.bench is not None and self.path in ("/api/message", "/api/scenario"):
             host = "127.0.0.1:%d" % self.server.server_port
             if self.headers.get("Host") != host or self.headers.get("Origin") != "http://" + host:
                 return self.send_json(403, {"error": "local page required"})
@@ -101,6 +105,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.server.bench.message = message.strip()
                 return self.send_json(200, {"message": self.server.bench.message})
             self.server.feed.change(body["scenario"])
+            if self.server.bench is not None:
+                self.server.bench.activity.log("INFO", "Studio scenario set to " + body["scenario"])
         except (ValueError, TypeError, KeyError, UnicodeError):
             self.send_json(400, {"error": "invalid scenario"})
         else:
@@ -114,6 +120,8 @@ class Server(ThreadingHTTPServer):
         self.bench = bench
         self.feed = Feed()
         super().__init__(("127.0.0.1", port), Handler)
+        if bench is not None:
+            bench.studio_feed = self.feed
 
 
 if __name__ == "__main__":

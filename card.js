@@ -100,7 +100,7 @@ if (typeof document !== "undefined") {
       if (!res.ok) throw new Error("scenario failed");
       buttons.forEach((b) => b.setAttribute("aria-pressed", String(b === button)));
       poll();
-    } catch { note = "Could not set the simulation scenario"; render(); }
+    } catch { note = "Could not change the feed scenario"; render(); }
     finally { buttons.forEach((b) => { b.disabled = false; }); }
   }));
   setInterval(render, 200);
@@ -133,7 +133,7 @@ if (typeof document !== "undefined") {
       if (!res.ok) throw new Error();
       setMessage((await res.json()).message);
       version++;
-      receipt.textContent = message ? "Added to the feed. Check the badge on its next update." : "Cleared from the feed.";
+      receipt.textContent = message ? "Saved for the next fresh heartbeat." : "Cleared from the feed.";
       input.value = "";
       count();
     } catch {
@@ -154,10 +154,23 @@ if (typeof document !== "undefined") {
       const res = await fetch("/api/message", {cache:"no-store", signal:AbortSignal.timeout(1800)});
       if (!res.ok) return;
       const data = await res.json();
-      if (!data.enabled || requested !== version) return;
+      if (requested !== version) return;
+      q("target").textContent = data.shared ? "SIMULATOR + BADGER" : "BROWSER ONLY";
+      if (data.enabled && !data.shared) {
+        q("scope").textContent = "Restart Studio and reload this page to enable badge controls.";
+      }
+      q("setup").hidden = Boolean(data.shared);
+      if (data.shared) {
+        document.title = "Grid Card Studio";
+        q("scope").textContent = "The badge checks every 2.3 seconds. Fresh feed resets both displays.";
+      }
+      document.querySelector(".choices").disabled = false;
+      if (!data.enabled) return;
       setMessage(data.message);
       q("studio").hidden = false;
-    } catch { /* A failed message read must not interrupt simulation. */ }
+    } catch {
+      if (document.querySelector(".choices").disabled) q("target").textContent = "RETRYING CONTROLS";
+    }
   }
   syncMessage().finally(poll);
   setInterval(syncMessage, 2500);

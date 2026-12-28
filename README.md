@@ -1,6 +1,6 @@
 # Badger Feed Lab
 
-Send a short message from your computer to a GitHub Badger over Wi-Fi. **Grid Card** is the badge app. **Grid Card Studio** is the local web app that sends the message with each heartbeat from a fictional background job.
+Send a short message from your computer to a GitHub Badger over Wi-Fi. **Grid Card** is the badge app. **Grid Card Studio** sends the message with each fresh heartbeat from a fictional background job. Its six buttons control the preview and every Badger on that feed.
 
 [Set up a Badger](BADGER-BENCH.md) · [Try the simulator](#try-the-simulator) · [How it works](docs/how-it-works.md) · [MIT license](LICENSE)
 
@@ -59,7 +59,9 @@ Try **Job overdue**, then **Simulate outage**. The amber clock means the job is 
 
 [See all six buttons in action](docs/simulator-guide.md) with screenshots, examples and the expected timer behavior.
 
-You can explore the states without a badge. If Studio is open, scroll down to **Browser only**. Otherwise run the standalone simulator and open [the preview](http://127.0.0.1:8767/). It runs until you press **Ctrl+C**.
+In **Studio** on port 8770, look for **Simulator + Badger**. Changes reach Grid Card on its next poll, usually within 2.3 seconds. Upgrading from v1.2.0? Restart Studio and reload the page. You can keep the installed Grid Card app.
+
+For **Browser only**, run the independent simulator and open [the preview](http://127.0.0.1:8767/). It runs until you press **Ctrl+C**.
 
 ```sh
 uv run python server.py
@@ -69,7 +71,7 @@ uv run python server.py
 2. Choose **Simulate outage**. After six seconds without a fresh report, the card shows **STALE**. The job could still be running.
 3. Choose **Fresh feed** to recover. Try **Repeat last update** to see why receiving the same old report also leads to **STALE**.
 
-The scenario buttons affect only the browser preview. The physical badge waits eight seconds before showing **STALE**. See [physical outage and recovery checks](BADGER-BENCH.md#test-an-outage) to try this on hardware.
+Only the standalone simulator on port 8767 leaves the badge feed unchanged. The physical badge waits eight seconds before showing **STALE**. See [physical outage and recovery checks](BADGER-BENCH.md#test-an-outage) to try this on hardware.
 
 ## Project guides
 

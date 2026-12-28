@@ -96,6 +96,65 @@ class BenchTests(unittest.TestCase):
         finally:
             client.close()
 
+    def test_studio_controls_both_displays_and_standalone_is_independent(self):
+        import http.client
+        import json
+        from server import Server
+
+        def request(server, mode=None, origin=None):
+            host = "127.0.0.1:%d" % server.server_port
+            conn = http.client.HTTPConnection(host, timeout=2)
+            try:
+                if mode is None:
+                    conn.request("GET", "/api/snapshot")
+                else:
+                    conn.request("POST", "/api/scenario", json.dumps({"scenario": mode}),
+                                 {"Origin": origin or "http://" + host,
+                                  "Content-Type": "application/json"})
+                response = conn.getresponse()
+                return response.status, json.loads(response.read())
+            finally:
+                conn.close()
+
+        self.control.write_text("offline")
+        with Server(0, self.server) as studio, Server(0) as standalone:
+            workers = [threading.Thread(target=s.serve_forever, daemon=True)
+                       for s in (studio, standalone)]
+            for worker in workers:
+                worker.start()
+            try:
+                self.assertEqual(request(studio, "offline", "https://example.org")[0], 403)
+                self.assertEqual(request(studio, "invalid")[0], 400)
+                self.assertEqual(self.poll()[0]["state"], "current")
+                self.assertEqual(request(standalone, "stopped")[0], 200)
+                for mode in ("starting", "stopped", "overdue"):
+                    self.assertEqual(request(studio, mode)[0], 200)
+                    _, previous = request(studio)
+                    self.assertEqual(previous["state"], mode)
+                    self.assertEqual(self.poll()[0]["state"], mode)
+                self.assertEqual(request(studio, "replay")[0], 200)
+                self.server.message = "queued"
+                self.assertEqual(request(studio), (200, previous))
+                with self.assertRaisesRegex(ValueError, "replayed"):
+                    self.poll("cd")
+                self.assertTrue(self.server.activity.message_pending)
+                self.assertIn("Repeated previous sample", self.output.getvalue())
+                self.assertEqual(request(studio, "offline")[0], 200)
+                self.assertEqual(request(studio)[0], 503)
+                with self.assertRaisesRegex(ValueError, "HTTP response invalid"):
+                    self.poll("ef")
+                self.assertEqual(request(studio, "current")[0], 200)
+                self.assertEqual(request(studio)[1]["state"], "current")
+                recovered = self.poll("ff")[0]
+                self.assertEqual((recovered["state"], recovered["message"]), ("current", "queued"))
+                self.assertEqual(request(standalone)[1]["state"], "stopped")
+                self.assertEqual(self.control.read_text(), "offline")
+            finally:
+                for server in (studio, standalone):
+                    server.shutdown()
+                for worker in workers:
+                    worker.join()
+
     def test_studio_message_reaches_badge_and_clears(self):
         import http.client
         import json

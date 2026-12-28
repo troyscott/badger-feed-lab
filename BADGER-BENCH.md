@@ -63,7 +63,11 @@ Watch the trace beside the status. Each accepted report produces one green doubl
 
 ## Test an outage
 
-Leave the badge running on battery. In a second terminal in the same project folder, run each command separately and watch the screen between steps.
+Leave the badge running on battery. In Studio, wait for CURRENT on both displays. Choose **Job overdue** and watch for the clock on each display. Choose **Simulate outage**. The preview goes STALE after six seconds without a fresh report and the badge after eight. Choose **Fresh feed** to recover. Once both show CURRENT, try **Repeat last update**. The server answers, but the badge rejects the old request ID. Choose **Fresh feed** again to finish.
+
+### Optional terminal tests
+
+Studio starts with **Fresh feed** and keeps its choice in memory. To use the file controls below, stop Studio and run `uv run python bench_feed.py` without `--studio`. In a second terminal in the same project folder, run each command separately and watch the screen between steps.
 
 | Command | Expected result |
 | --- | --- |
@@ -87,6 +91,6 @@ To test rediscovery, press **Ctrl+C** in the feed terminal, wait for STALE, then
 | No message box | Open port 8770 on the host computer. Port 8767 is the standalone simulator. |
 | Finding demo feed | Use the same Wi-Fi on both devices. Guest networks may block broadcasts or connections between devices. Check the [port list](docs/how-it-works.md#network-ports). |
 | Wrong network selected | Restart with `--bind` followed by your computer's private Wi-Fi IPv4 address. Restart after changing networks. |
-| STALE persists | Check the feed terminal and Wi-Fi. Restore `echo current > .bench-state` in the project folder. |
+| STALE persists | Check the feed terminal and Wi-Fi. Choose **Fresh feed** in Studio. For a feed running without Studio, use `echo current > .bench-state`. |
 | Updates arrive but the note is missing | Close the quick guide with UP, check **On the feed**, and make sure only one feed is running. Older badge versions need both updated Python files. |
 | Address already in use | Stop the earlier instance in its terminal. Changing `--port` changes only the physical feed port. |

@@ -121,10 +121,10 @@ class Activity:
                 self.expiry_warned = True
                 self.log("WARN", "Session expires in 60 seconds")
 
-    def result(self, host, status, state, message_changed=False):
+    def result(self, host, status, state, message_changed=False, *, replay=False):
         with self.lock:
             changed = self.last_result != (status, state)
-            if status == 200:
+            if status == 200 and not replay:
                 if not self.served:
                     self.served = True
                     self.log("OK", f"First heartbeat served ({state})")
@@ -146,6 +146,8 @@ class Bench(ThreadingHTTPServer):
         self.boot = monotonic()
         self.stream = uuid4().hex
         self.control = control
+        self.studio_feed = None
+        self.last_sample = None
         self._message = ""
         self.revision = 0
         super().__init__(address, Handler)
@@ -172,7 +174,7 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         pass
 
-    def respond(self, status, body, revision=None):
+    def respond(self, status, body, revision=None, *, replay=False):
         try:
             self.write_json(status, body)
         except OSError:
@@ -180,7 +182,9 @@ class Handler(BaseHTTPRequestHandler):
                 self.server.activity.result(self.client_address[0], 0, "Client disconnected during reply")
             return
         activity = self.server.activity
-        if status == 200:
+        if replay:
+            activity.result(self.client_address[0], status, "HTTP 200  Repeated previous sample", replay=True)
+        elif status == 200:
             with activity.lock:
                 updated = activity.message_pending and revision == self.server.revision
                 if updated:
@@ -206,14 +210,25 @@ class Handler(BaseHTTPRequestHandler):
         if not re.fullmatch(r"[0-9a-f]{1,32}", nonce):
             return self.respond(400, {"error": "missing request marker"})
         self.server.activity.request(self.client_address[0])
-        try:
-            state = self.server.control.read_text().strip()
-        except FileNotFoundError:
-            state = "current"
-        except (OSError, UnicodeError):
-            return self.respond(503, {"error": "cannot read .bench-state"})
-        if state not in STATES:
-            return self.respond(503, {"error": "unknown bench state"})
+        if self.server.studio_feed is not None:
+            state = self.server.studio_feed.scenario()
+            if state == "replay":
+                # Keep the original request ID. Grid Card rejects it on the next poll.
+                sample = self.server.last_sample
+                if sample is None:
+                    return self.respond(503, {"error": "no sample to repeat"})
+                if nonce == sample["nonce"]:
+                    return self.respond(503, {"error": "repeated request marker"})
+                return self.respond(200, sample, replay=True)
+        else:
+            try:
+                state = self.server.control.read_text().strip()
+            except FileNotFoundError:
+                state = "current"
+            except (OSError, UnicodeError):
+                return self.respond(503, {"error": "cannot read .bench-state"})
+            if state not in STATES:
+                return self.respond(503, {"error": "unknown bench state"})
         if state == "offline":
             return self.respond(503, {"error": "simulated outage"})
         if state == "delay":
@@ -223,12 +238,15 @@ class Handler(BaseHTTPRequestHandler):
         elapsed = monotonic() - self.server.boot
         with self.server.activity.lock:
             message, revision = self.server.message, self.server.revision
-        self.respond(200, {
+        sample = {
             "version": 1, "simulated": True, "mode": "PAPER",
             "run_id": "DEMO-017", "state": state, "marker": "HALCYON %02d" % (int(elapsed / 4) % 99 + 1),
             "message": message,
             "stream": self.server.stream, "nonce": nonce
-        }, revision)
+        }
+        if self.server.studio_feed is not None:
+            self.server.last_sample = sample
+        self.respond(200, sample, revision)
 
 
 @contextmanager
@@ -277,7 +295,7 @@ def run(args, activity):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--studio", action="store_true", help="enable local message controls on port 8770")
+    parser.add_argument("--studio", action="store_true", help="enable local message and scenario controls on port 8770")
     parser.add_argument("--bind", type=ipaddress.IPv4Address)
     parser.add_argument("--port", type=int, default=8768)
     parser.add_argument("--seconds", type=int, default=1500)

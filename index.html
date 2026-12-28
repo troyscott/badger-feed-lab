@@ -6,13 +6,13 @@
 <link rel="stylesheet" href="/style.css">
 <main>
   <header><p class="kicker"><span></span> BADGER FEED LAB</p><h1>Grid Card<span>.</span></h1>
-  <p>Track a fictional background job. It checks in on a schedule, and a feed delivers its status to the card.</p></header>
+  <p>Track a fictional job and test how its feed responds.</p></header>
   <section id="studio" hidden aria-labelledby="message-title">
     <div class="studio-head">
       <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="2" y="6" width="28" height="20" rx="3"/><path d="m3 8 13 10L29 8"/></svg>
       <h2 id="message-title">Message your badge</h2>
     </div>
-    <p>Send a short note with every heartbeat until you clear it or stop the feed. Anyone on this network can read it.</p>
+
     <form id="compose">
       <div class="field">
         <input id="message" aria-label="Badge message" aria-describedby="hint" maxlength="24" autocomplete="off" placeholder="Hello, Badger!" required>
@@ -21,7 +21,7 @@
       <button type="submit">Send to badge</button>
       <button type="button" id="clear">Clear</button>
     </form>
-    <p id="hint">Use English letters, numbers, spaces and standard keyboard punctuation.</p>
+    <p id="hint">Use English letters, numbers and keyboard punctuation. Anyone on this network can read your note.</p>
     <div class="outgoing"><span>ON THE FEED</span><output id="outgoing">No message</output></div>
     <p id="receipt" role="status"></p>
   </section>
@@ -45,17 +45,17 @@
       <div class="device-foot"><span>320 × 240</span><span>FICTIONAL DATA ONLY</span></div>
     </div>
     <aside>
-      <p class="kicker">BROWSER ONLY</p>
-      <h2>Is the job late?</h2>
-      <p>Try <strong>Job overdue</strong>, then <strong>Simulate outage</strong>. Watch the time since the last update. Choose <strong>Fresh feed</strong> to reset.</p>
-      <div class="choices">
+      <p class="kicker" id="target">CHECKING CONTROLS</p>
+      <h2>Feed controls</h2>
+      <p id="scope">Choose <strong>Fresh feed</strong> to reset the preview.</p>
+      <fieldset class="choices" disabled aria-label="Feed scenarios">
         <button type="button" data-scenario="current" aria-pressed="true">Fresh feed</button>
         <button type="button" data-scenario="offline" aria-pressed="false">Simulate outage</button>
         <button type="button" data-scenario="replay" aria-pressed="false">Repeat last update</button>
         <button type="button" data-scenario="overdue" aria-pressed="false">Job overdue</button>
         <button type="button" data-scenario="starting" aria-pressed="false">Job starting</button>
         <button type="button" data-scenario="stopped" aria-pressed="false">Job stopped</button>
-      </div>
+      </fieldset>
       <p class="transport" id="transport" aria-live="polite">Waiting for feed</p>
     </aside>
   </section>
@@ -67,9 +67,11 @@
       <div><h3>STALE</h3><p>The card has no new information. The job might still be running. Even a repeated reply gets too old after six seconds here.</p></div>
     </div>
     <details><summary>Using a physical Badger?</summary>
-      <p>These buttons change the browser preview only. On a computer using the same trusted Wi-Fi as the badge, run this from the project folder.</p>
+      <div id="setup">
+        <p>The standalone simulator changes only the browser preview. On a computer using the same trusted Wi-Fi as the badge, run this from the project folder.</p>
       <code>uv run python bench_feed.py --studio</code>
-      <p>Open <a href="http://127.0.0.1:8770/">the local message panel</a> to add a note to each heartbeat.</p>
+      <p>Open <a href="http://127.0.0.1:8770/">Studio</a> to control both displays and send a note.</p>
+      </div>
       <p>Open Grid Card. It finds the feed automatically. The HALCYON number changes every four seconds. The badge shows STALE after eight seconds without a valid reply and retries on its own.</p>
       <p>Press UP for help, SELECT to check now or HOME to exit.</p>
     </details>

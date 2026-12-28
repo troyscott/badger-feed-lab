@@ -19,9 +19,11 @@ The badge polls for each heartbeat. The server has no delivery acknowledgement. 
 | TCP 8767 | Computer only | Standalone simulator started by `server.py` |
 | TCP 8768 | Private LAN | Read-only badge feed. Override with `bench_feed.py --port`. |
 | UDP 8769 | Local broadcast | Feed announcements received by the badge |
-| TCP 8770 | Computer only | Studio message editor and an independent browser simulation |
+| TCP 8770 | Computer only | Studio message editor and shared scenario controls |
 
-The browser servers bind to `127.0.0.1`. Studio and the physical feed share a process when launched with `--studio`. The simulator has its own state and a six-second freshness limit. Its scenario buttons only change that simulation. The physical feed reads `.bench-state` instead.
+The browser servers bind to `127.0.0.1`. With `--studio`, the browser preview and physical feed share one in-memory scenario. Studio checks the local origin for both message and scenario changes. The LAN endpoint remains read-only. Each Studio session starts with **Fresh feed** and ignores `.bench-state`. Running the feed without Studio retains file controls. The standalone simulator has its own scenario.
+
+**Simulate outage** returns HTTP 503. **Repeat last update** reuses the previous browser revision and the last badge sample with its original request ID. Grid Card rejects the old ID. Until a badge sample exists, replay returns HTTP 503 to the badge. Neither failure advances the heartbeat count. A preview with a previous reading goes STALE after six seconds and the badge after eight. **Fresh feed** resumes normal replies, including any queued message.
 
 ## Commands
 
